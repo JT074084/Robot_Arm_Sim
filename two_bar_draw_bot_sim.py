@@ -2,7 +2,7 @@ import pygame
 import math
 
 pygame.init()
-screen = pygame.display.set_mode((800, 600))
+screen = pygame.display.set_mode((1200, 1000))
 clock = pygame.time.Clock()
 
 DT = 1/60
