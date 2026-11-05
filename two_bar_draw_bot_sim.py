@@ -7,13 +7,13 @@ clock = pygame.time.Clock()
 
 DT = 1/60 # Used to figure out how far things should move per frame
 
-SCALE = 5 # Scale in mm, so 5 pixles = 1 mm
-ORIGIN = ((screen.get_width() / 2) - 200, screen.get_height() / 2) # The mm origin, here the x is offset 200 pixles so the 0,0 point is on the left arm shoulder pivot point
+SCALE = 2 # Scale in mm, so 2 pixles = 1 mm
+ORIGIN = ((screen.get_width() / 2) - 110, screen.get_height() / 2) # The mm origin, here the x is offset 200 pixles so the 0,0 point is on the left arm shoulder pivot point
 
 V = pygame.Vector2 # Easy shortcut for creating Vector2
 
-arm_l, arm_h = 30, 5 # Arm length and width
-forearm_l, forearm_h = 50, 5 # Forearm length and width
+arm_l, arm_h = 80, 11 # Arm length and width
+forearm_l, forearm_h = 150, 11 # Forearm length and width
 
 # Arm Corner Points
 arm_corners = [
@@ -33,15 +33,15 @@ forearm_corners = [
 # Left arm pivot point
 left_pivot = V(0,0)
 # Right arm pivot point
-right_pivot = V(80,0)
+right_pivot = V(112.25,0)
 
 # Initial Target Point
-target = V((40, 50))
+target = V((56, 70))
 
 TURN_RATE = 2.0 # This is how many radians it will turn per second
 ELBOW_SIGN = -1 # This determines the direction of the elbow, 1 or -1
 hand_target = target.copy()
-HAND_SPEED = 50 # Determines how many pixles the arm will move per frame
+HAND_SPEED = 80 # Determines how many pixles the arm will move per frame
 
 # == FUNCTIONS ==
 # The function that takes in real world coordinates and returns the pygame pixle values
@@ -60,10 +60,16 @@ def draw_link(pivot, angle, color, length, corners):
     tip = pivot + V(length, 0).rotate_rad(angle)
     return tip
 
+# Functioin for checking of a point is reachable
+def is_reachable(pivot_point, click_target):
+    dist = (click_target - pivot_point).length()
+    out_reachable = dist <= arm_l + forearm_l
+    in_reachable = (dist >= arm_l - forearm_l) if arm_l >= forearm_l else (dist >= forearm_l - arm_l)
+    return True if out_reachable == in_reachable else False
+
 # Function for taking in arm location and target point, and doing inverse kinematics to figure out all joint angles to reach that point
 def inverse_kinematics(elbow_direction, click_target, pivot_point):
-    dist = (click_target - pivot_point).length() # Figures our how far the target is from the shoulder pivot point
-    reachable = dist <= arm_l + forearm_l # Returns a True or False if the clicked point is even reachable
+    reachable = is_reachable(pivot_point, click_target)
     # Inverse Kinematics
     d = hand_target - pivot_point
     reach_dist = min(d.length(), arm_l + forearm_l)
@@ -86,15 +92,20 @@ while running:
             target = to_world(*event.pos)
 
     # Step 2: The thinking math stage
-    # This makes the simulation smoothly move the arms to the point instead of just instantly jumping to that point
-    step = target - hand_target
-    if step.length() > HAND_SPEED * DT:
-        hand_target += step.normalize() * HAND_SPEED * DT
+    if is_reachable(left_pivot, target) and is_reachable(right_pivot, target):
+        # This makes the simulation smoothly move the arms to the point instead of just instantly jumping to that point
+        step = target - hand_target
+        if step.length() > HAND_SPEED * DT:
+            hand_target += step.normalize() * HAND_SPEED * DT
+        else:
+            hand_target = target.copy()
+
+        # Do Inverse kinematics for both left and right arms
+        left_arm_reachable, left_arm_angle, left_forearm_angle = inverse_kinematics(-1, target, left_pivot)
+        right_arm_reachable, right_arm_angle, right_forearm_angle = inverse_kinematics(1, target, right_pivot)
     else:
-        hand_target = target.copy()
-    # Do Inverse kinematics for both left and right arms
-    left_arm_reachable, left_arm_angle, left_forearm_angle = inverse_kinematics(-1, target, left_pivot)
-    right_arm_reachable, right_arm_angle, right_forearm_angle = inverse_kinematics(1, target, right_pivot)
+        left_arm_reachable = is_reachable(left_pivot, target)
+        right_arm_reachable = is_reachable(right_pivot, target)
 
     # Step 3: The drawing step
     screen.fill("black")
@@ -119,12 +130,14 @@ while running:
     pygame.draw.circle(screen, "skyblue", to_screen(left_arm_tip), 12.5) # Second Pivot
     pygame.draw.circle(screen, "white", to_screen(left_arm_tip), 5)
     pygame.draw.circle(screen, "red", to_screen(left_forearm_tip), 12.5)
+    pygame.draw.circle(screen, "white", to_screen(left_forearm_tip), 5)
     # Right Pivot Points
     pygame.draw.circle(screen, "orange", to_screen(right_pivot), 12.5) # First Pivot
     pygame.draw.circle(screen, "white", to_screen(right_pivot), 5)
     pygame.draw.circle(screen, "skyblue", to_screen(right_arm_tip), 12.5) # Second Pivot
     pygame.draw.circle(screen, "white", to_screen(right_arm_tip), 5)
     pygame.draw.circle(screen, "red", to_screen(right_forearm_tip), 12.5)
+    pygame.draw.circle(screen, "white", to_screen(right_forearm_tip), 5)
 
     pygame.display.flip()
     clock.tick(60)
