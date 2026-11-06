@@ -12,8 +12,14 @@ ORIGIN = ((screen.get_width() / 2) - 110, screen.get_height() / 2) # The mm orig
 
 V = pygame.Vector2 # Easy shortcut for creating Vector2
 
+d = 112.5 # Distance between the two arms
+
 arm_l, arm_h = 80, 11 # Arm length and width
-forearm_l, forearm_h = 150, 11 # Forearm length and width
+forearm_l, forearm_h = 140, 11 # Forearm length and width
+
+# == HUD ==
+font = pygame.font.SysFont("consolas", 16)
+text_lines = []
 
 # Arm Corner Points
 arm_corners = [
@@ -33,7 +39,7 @@ forearm_corners = [
 # Left arm pivot point
 left_pivot = V(0,0)
 # Right arm pivot point
-right_pivot = V(112.25,0)
+right_pivot = V(d,0)
 
 # Initial Target Point
 target = V((56, 70))
@@ -109,13 +115,18 @@ while running:
 
     # Step 3: The drawing step
     screen.fill("black")
-    # Reach limit circle
+    # Reach limit circles
     pygame.draw.circle(screen, (60, 60, 70), to_screen(left_pivot), (arm_l + forearm_l) * SCALE, 1)
     pygame.draw.circle(screen, (60, 60, 70), to_screen(right_pivot), (arm_l + forearm_l) * SCALE, 1)
+    pygame.draw.circle(screen, (60, 60, 70), to_screen(left_pivot), (((arm_l - forearm_l) * SCALE) if arm_l >= forearm_l else ((forearm_l - arm_l) * SCALE)), 1)
+    pygame.draw.circle(screen, (60, 60, 70), to_screen(right_pivot), (((arm_l - forearm_l) * SCALE) if arm_l >= forearm_l else ((forearm_l - arm_l) * SCALE)), 1)
     left_target_color = "limegreen" if left_arm_reachable else "crimson"
     right_target_color = "limegreen" if right_arm_reachable else "crimson"
     pygame.draw.circle(screen, left_target_color, to_screen(target), 10, 2)
     pygame.draw.circle(screen, right_target_color, to_screen(target), 15, 2)
+    # Reach Box
+    box_start = to_screen(V(0, (arm_l - forearm_l) * SCALE if arm_l >= forearm_l else (forearm_l - arm_l) * SCALE))
+    pygame.draw.rect(screen, (60, 60, 70), (box_start[0], box_start[1], d * SCALE, 20 * SCALE), 1)
 
     # Arm Sketch and pivot circle (Both first link pivot and second link pivot point)
     left_arm_tip = draw_link(left_pivot, left_arm_angle, "orange", arm_l, arm_corners) # First link and second pivot point
@@ -124,20 +135,43 @@ while running:
     right_arm_tip = draw_link(right_pivot, right_arm_angle, "orange", arm_l, arm_corners)
     right_forearm_tip = draw_link(right_arm_tip, right_arm_angle + right_forearm_angle, "skyblue", forearm_l, forearm_corners)
 
+    # Hand Verification Color
+    hand_color = "limegreen" if left_arm_reachable == True and right_arm_reachable == True else "crimson"
     # Left Pivot Points
     pygame.draw.circle(screen, "orange", to_screen(left_pivot), 12.5) # First Pivot
     pygame.draw.circle(screen, "white", to_screen(left_pivot), 5)
     pygame.draw.circle(screen, "skyblue", to_screen(left_arm_tip), 12.5) # Second Pivot
     pygame.draw.circle(screen, "white", to_screen(left_arm_tip), 5)
-    pygame.draw.circle(screen, "red", to_screen(left_forearm_tip), 12.5)
+    pygame.draw.circle(screen, hand_color, to_screen(left_forearm_tip), 12.5)
     pygame.draw.circle(screen, "white", to_screen(left_forearm_tip), 5)
     # Right Pivot Points
     pygame.draw.circle(screen, "orange", to_screen(right_pivot), 12.5) # First Pivot
     pygame.draw.circle(screen, "white", to_screen(right_pivot), 5)
     pygame.draw.circle(screen, "skyblue", to_screen(right_arm_tip), 12.5) # Second Pivot
     pygame.draw.circle(screen, "white", to_screen(right_arm_tip), 5)
-    pygame.draw.circle(screen, "red", to_screen(right_forearm_tip), 12.5)
+    pygame.draw.circle(screen, hand_color, to_screen(right_forearm_tip), 12.5)
     pygame.draw.circle(screen, "white", to_screen(right_forearm_tip), 5)
+
+    # HUD
+    gap = (left_forearm_tip - right_forearm_tip).length() # Tip Gap
+    left_arm_angle_converted = math.degrees(left_arm_angle) # Left Arm Angle
+    left_forearm_angle_converted = math.degrees(left_forearm_angle) # Left Forearm Angle
+    right_arm_angle_converted = math.degrees(right_arm_angle) # Right Arm Angle
+    right_forearm_angle_converted = math.degrees(right_forearm_angle) # Right Forearm Angle
+    click_point = target
+    # Actual lines of text for HUD
+    text_lines.append(f"Tip Gap: {gap:.2f} mm")
+    text_lines.append(f"Left Arm Angle: {left_arm_angle_converted:.2f} ° | Left Forearm Angle: {left_arm_angle_converted:.2f} °")
+    text_lines.append(f"Right Arm Angle: {right_arm_angle_converted:.2f} ° | Right Forearm Angle: {right_forearm_angle_converted:.2f} °")
+    text_lines.append(f"Target Point: X: {click_point.x} Y: {click_point.y}")
+
+    # Display HUD
+    y = 10 # Text Line Locations
+    for text in text_lines:
+        surface = font.render(text, True, (200, 200, 210)) # Creating Image
+        screen.blit(surface, (10, y)) # Display Image
+        y += 20 # Update Where the next line of text goes
+    text_lines = [] # Reset The Text Line Storage Box so they don't stack on top of each other
 
     pygame.display.flip()
     clock.tick(60)
