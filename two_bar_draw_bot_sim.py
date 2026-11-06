@@ -15,7 +15,7 @@ V = pygame.Vector2 # Easy shortcut for creating Vector2
 d = 112.5 # Distance between the two arms
 
 arm_l, arm_h = 80, 11 # Arm length and width
-forearm_l, forearm_h = 140, 11 # Forearm length and width
+forearm_l, forearm_h = 120, 11 # Forearm length and width
 
 # == HUD ==
 font = pygame.font.SysFont("consolas", 16)
