@@ -42,7 +42,7 @@ left_pivot = V(0,0)
 right_pivot = V(d,0)
 
 # Initial Target Point
-target = V((56, 70))
+target = V((56, 90))
 
 TURN_RATE = 2.0 # This is how many radians it will turn per second
 ELBOW_SIGN = -1 # This determines the direction of the elbow, 1 or -1
@@ -67,11 +67,22 @@ def draw_link(pivot, angle, color, length, corners):
     return tip
 
 # Functioin for checking of a point is reachable
-def is_reachable(pivot_point, click_target):
-    dist = (click_target - pivot_point).length()
-    out_reachable = dist <= arm_l + forearm_l
-    in_reachable = (dist >= arm_l - forearm_l) if arm_l >= forearm_l else (dist >= forearm_l - arm_l)
-    return True if out_reachable == in_reachable else False
+def is_reachable(click_target, return_two_values = False):
+    # Left Arm Check
+    left_dist = (click_target - left_pivot).length()
+    out_reachable_left = left_dist <= arm_l + forearm_l
+    in_reachable_left = (left_dist >= arm_l - forearm_l) if arm_l >= forearm_l else (left_dist >= forearm_l - arm_l)
+    left_reachable = True if out_reachable_left == in_reachable_left else False
+    # Right Arm Check
+    right_dist = (click_target - right_pivot).length()
+    out_reachable_right = right_dist <= arm_l + forearm_l
+    in_reachable_right = (right_dist >= arm_l - forearm_l) if arm_l >= forearm_l else (right_dist >= forearm_l - arm_l)
+    right_reachable = True if out_reachable_right == in_reachable_right else False
+
+    if return_two_values:
+        return left_reachable, right_reachable
+
+    return True if left_reachable == True and right_reachable == True else False
 
 # Function for taking in arm location and target point, and doing inverse kinematics to figure out all joint angles to reach that point
 def inverse_kinematics(elbow_direction, click_target, pivot_point):
@@ -88,26 +99,23 @@ def inverse_kinematics(elbow_direction, click_target, pivot_point):
     return reachable, arm_angle1, forearm_angle1
 
 # New Inverse Kinematics Function
-def new_ik_function(x, y):
-    # Check if point is reachable
+def new_ik_function(target_point):
     # Solve Left Side
-    c1 = math.sqrt(x**2 + y**2)
-    a1 = math.atan2(y,x)
+    c1 = math.sqrt(target_point[0]**2 + target_point[1]**2)
+    a1 = math.atan2(target_point[1],target_point[0])
     a2 = math.acos((arm_l**2 + c1**2 - forearm_l**2) / (2 * arm_l * c1))
     a3 = a1 + a2
     a4 = -1 * math.acos((arm_l**2 + forearm_l**2 - c1**2) / (2 * arm_l * forearm_l))
 
     # Solve Right Side
-    e = d - x
-    c2 = math.sqrt(e**2 + y**2)
-    b1 = math.atan2(y,e)
+    e = d - target_point[0]
+    c2 = math.sqrt(e**2 + target_point[1]**2)
+    b1 = math.atan2(target_point[1],e)
     b2 = math.acos((arm_l**2 + c2**2 - forearm_l**2) / (2 * arm_l * c2))
     b3 = math.radians(180) - (b1 + b2)
     b4 = 1 * math.acos((arm_l**2 + forearm_l**2 - c2**2) / (2 * arm_l * forearm_l))
 
-    # Debug Reachable TRUE
-    reachable = True
-    return reachable, a3, a4, b3, b4
+    return a3, a4, b3, b4
 
 # Main Drawing Loop
 running = True
@@ -120,15 +128,19 @@ while running:
             target = to_world(*event.pos)
 
     # Step 2: The thinking math stage
-    # This makes the simulation smoothly move the arms to the point instead of just instantly jumping to that point
-    step = target - hand_target
-    if step.length() > HAND_SPEED * DT:
-        hand_target += step.normalize() * HAND_SPEED * DT
-    else:
-        hand_target = target.copy()
-
     # Do Inverse kinematics for both left and right arms
-    point_reachable, left_arm_angle, left_forearm_angle, right_arm_angle, right_forearm_angle = new_ik_function(target[0], target[1])
+    left_point_reachable, right_point_reachable = is_reachable(target, return_two_values=True)
+    if is_reachable(target):
+        # This makes the simulation smoothly move the arms to the point instead of just instantly jumping to that point
+        step = target - hand_target
+        if step.length() > HAND_SPEED * DT:
+            hand_target += step.normalize() * HAND_SPEED * DT
+        else:
+            hand_target = target.copy()
+
+        left_arm_angle, left_forearm_angle, right_arm_angle, right_forearm_angle = new_ik_function(target)
+
+        point_reachable = True
 
     # Step 3: The drawing step
     screen.fill("black")
@@ -137,9 +149,10 @@ while running:
     pygame.draw.circle(screen, (60, 60, 70), to_screen(right_pivot), (arm_l + forearm_l) * SCALE, 1)
     pygame.draw.circle(screen, (60, 60, 70), to_screen(left_pivot), (((arm_l - forearm_l) * SCALE) if arm_l >= forearm_l else ((forearm_l - arm_l) * SCALE)), 1)
     pygame.draw.circle(screen, (60, 60, 70), to_screen(right_pivot), (((arm_l - forearm_l) * SCALE) if arm_l >= forearm_l else ((forearm_l - arm_l) * SCALE)), 1)
-    target_color = "limegreen" if point_reachable else "crimson"
-    pygame.draw.circle(screen, target_color, to_screen(target), 10, 2)
-    pygame.draw.circle(screen, target_color, to_screen(target), 15, 2)
+    left_target_color = "limegreen" if left_point_reachable else "crimson"
+    right_target_color = "limegreen" if right_point_reachable else "crimson"
+    pygame.draw.circle(screen, left_target_color, to_screen(target), 10, 2)
+    pygame.draw.circle(screen, right_target_color, to_screen(target), 15, 2)
     # Reach Box
     box_start = to_screen(V(0, (arm_l - forearm_l) * SCALE if arm_l >= forearm_l else (forearm_l - arm_l) * SCALE))
     pygame.draw.rect(screen, (60, 60, 70), (box_start[0], box_start[1], d * SCALE, 20 * SCALE), 1)
