@@ -87,6 +87,28 @@ def inverse_kinematics(elbow_direction, click_target, pivot_point):
 
     return reachable, arm_angle1, forearm_angle1
 
+# New Inverse Kinematics Function
+def new_ik_function(x, y):
+    # Check if point is reachable
+    # Solve Left Side
+    c1 = math.sqrt(x**2 + y**2)
+    a1 = math.atan2(y,x)
+    a2 = math.acos((arm_l**2 + c1**2 - forearm_l**2) / (2 * arm_l * c1))
+    a3 = a1 + a2
+    a4 = -1 * math.acos((arm_l**2 + forearm_l**2 - c1**2) / (2 * arm_l * forearm_l))
+
+    # Solve Right Side
+    e = d - x
+    c2 = math.sqrt(e**2 + y**2)
+    b1 = math.atan2(y,e)
+    b2 = math.acos((arm_l**2 + c2**2 - forearm_l**2) / (2 * arm_l * c2))
+    b3 = math.radians(180) - (b1 + b2)
+    b4 = 1 * math.acos((arm_l**2 + forearm_l**2 - c2**2) / (2 * arm_l * forearm_l))
+
+    # Debug Reachable TRUE
+    reachable = True
+    return reachable, a3, a4, b3, b4
+
 # Main Drawing Loop
 running = True
 while running:
@@ -98,20 +120,15 @@ while running:
             target = to_world(*event.pos)
 
     # Step 2: The thinking math stage
-    if is_reachable(left_pivot, target) and is_reachable(right_pivot, target):
-        # This makes the simulation smoothly move the arms to the point instead of just instantly jumping to that point
-        step = target - hand_target
-        if step.length() > HAND_SPEED * DT:
-            hand_target += step.normalize() * HAND_SPEED * DT
-        else:
-            hand_target = target.copy()
-
-        # Do Inverse kinematics for both left and right arms
-        left_arm_reachable, left_arm_angle, left_forearm_angle = inverse_kinematics(-1, target, left_pivot)
-        right_arm_reachable, right_arm_angle, right_forearm_angle = inverse_kinematics(1, target, right_pivot)
+    # This makes the simulation smoothly move the arms to the point instead of just instantly jumping to that point
+    step = target - hand_target
+    if step.length() > HAND_SPEED * DT:
+        hand_target += step.normalize() * HAND_SPEED * DT
     else:
-        left_arm_reachable = is_reachable(left_pivot, target)
-        right_arm_reachable = is_reachable(right_pivot, target)
+        hand_target = target.copy()
+
+    # Do Inverse kinematics for both left and right arms
+    point_reachable, left_arm_angle, left_forearm_angle, right_arm_angle, right_forearm_angle = new_ik_function(target[0], target[1])
 
     # Step 3: The drawing step
     screen.fill("black")
@@ -120,10 +137,9 @@ while running:
     pygame.draw.circle(screen, (60, 60, 70), to_screen(right_pivot), (arm_l + forearm_l) * SCALE, 1)
     pygame.draw.circle(screen, (60, 60, 70), to_screen(left_pivot), (((arm_l - forearm_l) * SCALE) if arm_l >= forearm_l else ((forearm_l - arm_l) * SCALE)), 1)
     pygame.draw.circle(screen, (60, 60, 70), to_screen(right_pivot), (((arm_l - forearm_l) * SCALE) if arm_l >= forearm_l else ((forearm_l - arm_l) * SCALE)), 1)
-    left_target_color = "limegreen" if left_arm_reachable else "crimson"
-    right_target_color = "limegreen" if right_arm_reachable else "crimson"
-    pygame.draw.circle(screen, left_target_color, to_screen(target), 10, 2)
-    pygame.draw.circle(screen, right_target_color, to_screen(target), 15, 2)
+    target_color = "limegreen" if point_reachable else "crimson"
+    pygame.draw.circle(screen, target_color, to_screen(target), 10, 2)
+    pygame.draw.circle(screen, target_color, to_screen(target), 15, 2)
     # Reach Box
     box_start = to_screen(V(0, (arm_l - forearm_l) * SCALE if arm_l >= forearm_l else (forearm_l - arm_l) * SCALE))
     pygame.draw.rect(screen, (60, 60, 70), (box_start[0], box_start[1], d * SCALE, 20 * SCALE), 1)
@@ -136,7 +152,7 @@ while running:
     right_forearm_tip = draw_link(right_arm_tip, right_arm_angle + right_forearm_angle, "skyblue", forearm_l, forearm_corners)
 
     # Hand Verification Color
-    hand_color = "limegreen" if left_arm_reachable == True and right_arm_reachable == True else "crimson"
+    hand_color = "limegreen" if point_reachable == True else "crimson"
     # Left Pivot Points
     pygame.draw.circle(screen, "orange", to_screen(left_pivot), 12.5) # First Pivot
     pygame.draw.circle(screen, "white", to_screen(left_pivot), 5)
@@ -155,13 +171,13 @@ while running:
     # HUD
     gap = (left_forearm_tip - right_forearm_tip).length() # Tip Gap
     left_arm_angle_converted = math.degrees(left_arm_angle) # Left Arm Angle
-    left_forearm_angle_converted = math.degrees(left_forearm_angle) # Left Forearm Angle
+    left_forearm_angle_converted = math.degrees(left_arm_angle + left_forearm_angle) # Left Forearm Angle
     right_arm_angle_converted = math.degrees(right_arm_angle) # Right Arm Angle
-    right_forearm_angle_converted = math.degrees(right_forearm_angle) # Right Forearm Angle
+    right_forearm_angle_converted = math.degrees(right_arm_angle + right_forearm_angle) # Right Forearm Angle
     click_point = target
     # Actual lines of text for HUD
     text_lines.append(f"Tip Gap: {gap:.2f} mm")
-    text_lines.append(f"Left Arm Angle: {left_arm_angle_converted:.2f} ° | Left Forearm Angle: {left_arm_angle_converted:.2f} °")
+    text_lines.append(f"Left Arm Angle: {left_arm_angle_converted:.2f} ° | Left Forearm Angle: {left_forearm_angle_converted:.2f} °")
     text_lines.append(f"Right Arm Angle: {right_arm_angle_converted:.2f} ° | Right Forearm Angle: {right_forearm_angle_converted:.2f} °")
     text_lines.append(f"Target Point: X: {click_point.x} Y: {click_point.y}")
 
