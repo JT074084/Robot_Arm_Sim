@@ -141,13 +141,14 @@ while running:
     pygame.draw.circle(screen, (60, 60, 70), to_screen(right_pivot), (arm_l + forearm_l) * SCALE, 1)
     pygame.draw.circle(screen, (60, 60, 70), to_screen(left_pivot), (((arm_l - forearm_l) * SCALE) if arm_l >= forearm_l else ((forearm_l - arm_l) * SCALE)), 1)
     pygame.draw.circle(screen, (60, 60, 70), to_screen(right_pivot), (((arm_l - forearm_l) * SCALE) if arm_l >= forearm_l else ((forearm_l - arm_l) * SCALE)), 1)
+    # Reach Box | Currently hard coded in but it would be better if it changed dynamically with the size of the arms and returned the size of the draw box so you know how big it would be in the real world.
+    box_start = to_screen(V(0, (arm_l - forearm_l) + 5 if arm_l >= forearm_l else (forearm_l - arm_l) + 5))
+    pygame.draw.rect(screen, (60, 60, 70), (box_start[0], box_start[1] - 180, d * SCALE, 180), 1)
+    # Reach Verification Targets
     left_target_color = "limegreen" if left_point_reachable else "crimson"
     right_target_color = "limegreen" if right_point_reachable else "crimson"
     pygame.draw.circle(screen, left_target_color, to_screen(target), 10, 2)
     pygame.draw.circle(screen, right_target_color, to_screen(target), 15, 2)
-    # Reach Box
-    box_start = to_screen(V(0, (arm_l - forearm_l) * SCALE if arm_l >= forearm_l else (forearm_l - arm_l) * SCALE))
-    pygame.draw.rect(screen, (60, 60, 70), (box_start[0], box_start[1], d * SCALE, 20 * SCALE), 1)
 
     # Arm Sketch and pivot circle (Both first link pivot and second link pivot point)
     left_arm_tip = draw_link(left_pivot, left_arm_angle, "orange", arm_l, arm_corners) # First link and second pivot point
