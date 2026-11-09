@@ -61,6 +61,11 @@ startup = True # Used to activate startup sequence
 startup_corner_count = 0 # Used to go through all the corners of the reach box
 startup_point_done = True # Used to know if the current start up point is done and if the next one should go
 
+# Drawing Lines
+draw = True
+last_point = None
+line_point_storage = []
+
 # == FUNCTIONS ==
 # The function that takes in real world coordinates and returns the pygame pixle values
 def to_screen(p):
@@ -128,11 +133,14 @@ while running:
     # == Step 2: The thinking math stage ==
     # Start Up Sequence
     if startup and startup_point_done:
-        if startup_corner_count < 4:
+        if startup_corner_count < 5:
+            if startup_corner_count == 4: # Move back to that starting point to complete the rectangle
+                reach_box_corners.append(V(0, (arm_l - forearm_l) + 5 if arm_l >= forearm_l else (forearm_l - arm_l) + 5))
             startup_point_done = False
             target = reach_box_corners[startup_corner_count]
             startup_corner_count += 1
         else:
+            del reach_box_corners[-1] # Reset Reach Box by removing the last item from it
             # Go to middle point ans finish start up
             target = V((reach_box_corners[0] - reach_box_corners[1]).length() / 2, (reach_box_corners[0] + reach_box_corners[3]).length() / 2) # Dynamically goes to the middle of the reach box after the start up sequnce is done
             startup = False
@@ -143,6 +151,9 @@ while running:
         # This makes the simulation smoothly move the arms to the point instead of just instantly jumping to that point
         step = target - hand_target
         if step.length() > HAND_SPEED * DT:
+            # Save Last point and it to storage list for drawing
+            last_point = hand_target
+            line_point_storage.append(to_screen((last_point[0], last_point[1])))
             # Check to see if the next point is reachable and if it isn't, stop
             next_point = hand_target.copy() + (step.normalize() * HAND_SPEED * DT)
             if not is_reachable(next_point):
@@ -151,6 +162,7 @@ while running:
                 continue
 
             hand_target += step.normalize() * HAND_SPEED * DT # If the point was reachable then we need to go to the next step
+            line_point_storage.append(to_screen((hand_target[0], hand_target[1]))) # Add current poin to list | This technically makes it have duplicate points in the list
         else:
             hand_target = target.copy() # Save the target point as the last step when in range
             if startup:
@@ -167,13 +179,16 @@ while running:
     pygame.draw.circle(screen, (60, 60, 70), to_screen(left_pivot), (((arm_l - forearm_l) * SCALE) if arm_l >= forearm_l else ((forearm_l - arm_l) * SCALE)), 1)
     pygame.draw.circle(screen, (60, 60, 70), to_screen(right_pivot), (((arm_l - forearm_l) * SCALE) if arm_l >= forearm_l else ((forearm_l - arm_l) * SCALE)), 1)
     # Reach Box | Currently hard coded in but it would be better if it changed dynamically with the size of the arms and returned the size of the draw box so you know how big it would be in the real world.
-    box_start = to_screen(V(0, (arm_l - forearm_l) + 5 if arm_l >= forearm_l else (forearm_l - arm_l) + 5))
     pygame.draw.polygon(screen, (60, 60, 70), [to_screen(c) for c in reach_box_corners], 1)
     # Reach Verification Targets
     left_target_color = "limegreen" if left_point_reachable else "crimson"
     right_target_color = "limegreen" if right_point_reachable else "crimson"
     pygame.draw.circle(screen, left_target_color, to_screen(target), 10, 2)
     pygame.draw.circle(screen, right_target_color, to_screen(target), 15, 2)
+
+    # == Drawing Lines ==
+    if draw:
+        pygame.draw.lines(screen, (255, 255, 255), False, line_point_storage, 1)
 
     # Arm Sketch and pivot circle (Both first link pivot and second link pivot point)
     left_arm_tip = draw_link(left_pivot, left_arm_angle, "orange", arm_l, arm_corners) # First link and second pivot point
@@ -212,6 +227,7 @@ while running:
     text_lines.append(f"Right Arm Angle: {right_arm_angle_converted:.2f} ° | Right Forearm Angle: {right_forearm_angle_converted:.2f} °")
     text_lines.append(f"Target Point: X: {click_point.x} Y: {click_point.y}")
     text_lines.append(f"Start Up Sequnece {"Active" if startup else "Complete"}")
+    text_lines.append(f"Draw Points Stored: {len(line_point_storage)}")
 
     # Display HUD
     y = 10 # Text Line Locations
