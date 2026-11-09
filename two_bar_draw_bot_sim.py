@@ -49,6 +49,18 @@ ELBOW_SIGN = -1 # This determines the direction of the elbow, 1 or -1
 hand_target = target.copy()
 HAND_SPEED = 80 # Determines how many pixles the arm will move per frame
 
+# Reach Box | Hard Coded
+reach_box_corners = [
+    V(0, (arm_l - forearm_l) + 5 if arm_l >= forearm_l else (forearm_l - arm_l) + 5),
+    V(d, (arm_l - forearm_l) + 5 if arm_l >= forearm_l else (forearm_l - arm_l) + 5), 
+    V(d, (arm_l - forearm_l) + 95 if arm_l >= forearm_l else (forearm_l - arm_l) + 95),
+    V(0, (arm_l - forearm_l) + 95 if arm_l >= forearm_l else (forearm_l - arm_l) + 95)
+]
+
+startup = True # Used to activate startup sequence
+startup_corner_count = 0 # Used to go through all the corners of the reach box
+startup_point_done = True # Used to know if the current start up point is done and if the next one should go
+
 # == FUNCTIONS ==
 # The function that takes in real world coordinates and returns the pygame pixle values
 def to_screen(p):
@@ -66,7 +78,7 @@ def draw_link(pivot, angle, color, length, corners):
     tip = pivot + V(length, 0).rotate_rad(angle)
     return tip
 
-# Functioin for checking of a point is reachable
+# Function for checking of a point is reachable
 def is_reachable(click_target, return_two_values = False):
     # Left Arm Check
     left_dist = (click_target - left_pivot).length()
@@ -114,6 +126,17 @@ while running:
             target = to_world(*event.pos)
 
     # == Step 2: The thinking math stage ==
+    # Start Up Sequence
+    if startup and startup_point_done:
+        if startup_corner_count < 4:
+            startup_point_done = False
+            target = reach_box_corners[startup_corner_count]
+            startup_corner_count += 1
+        else:
+            # Go to middle point ans finish start up
+            target = V((reach_box_corners[0] - reach_box_corners[1]).length() / 2, (reach_box_corners[0] + reach_box_corners[3]).length() / 2) # Dynamically goes to the middle of the reach box after the start up sequnce is done
+            startup = False
+        
     # Check if selected point is reachable and run inverse kinematics
     left_point_reachable, right_point_reachable = is_reachable(target, return_two_values=True)
     if is_reachable(target):
@@ -130,6 +153,8 @@ while running:
             hand_target += step.normalize() * HAND_SPEED * DT # If the point was reachable then we need to go to the next step
         else:
             hand_target = target.copy() # Save the target point as the last step when in range
+            if startup:
+                startup_point_done = True
 
         # Inverse kinematics
         left_arm_angle, left_forearm_angle, right_arm_angle, right_forearm_angle = inverse_kinematics(hand_target)
@@ -143,7 +168,7 @@ while running:
     pygame.draw.circle(screen, (60, 60, 70), to_screen(right_pivot), (((arm_l - forearm_l) * SCALE) if arm_l >= forearm_l else ((forearm_l - arm_l) * SCALE)), 1)
     # Reach Box | Currently hard coded in but it would be better if it changed dynamically with the size of the arms and returned the size of the draw box so you know how big it would be in the real world.
     box_start = to_screen(V(0, (arm_l - forearm_l) + 5 if arm_l >= forearm_l else (forearm_l - arm_l) + 5))
-    pygame.draw.rect(screen, (60, 60, 70), (box_start[0], box_start[1] - 180, d * SCALE, 180), 1)
+    pygame.draw.polygon(screen, (60, 60, 70), [to_screen(c) for c in reach_box_corners], 1)
     # Reach Verification Targets
     left_target_color = "limegreen" if left_point_reachable else "crimson"
     right_target_color = "limegreen" if right_point_reachable else "crimson"
@@ -186,6 +211,7 @@ while running:
     text_lines.append(f"Left Arm Angle: {left_arm_angle_converted:.2f} ° | Left Forearm Angle: {left_forearm_angle_converted:.2f} °")
     text_lines.append(f"Right Arm Angle: {right_arm_angle_converted:.2f} ° | Right Forearm Angle: {right_forearm_angle_converted:.2f} °")
     text_lines.append(f"Target Point: X: {click_point.x} Y: {click_point.y}")
+    text_lines.append(f"Start Up Sequnece {"Active" if startup else "Complete"}")
 
     # Display HUD
     y = 10 # Text Line Locations
