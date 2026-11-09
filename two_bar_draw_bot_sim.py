@@ -1,4 +1,6 @@
 import pygame
+import pygame_widgets
+from pygame_widgets.button import Button
 import math
 
 pygame.init()
@@ -20,6 +22,38 @@ forearm_l, forearm_h = 110, 11 # Forearm length and width
 # == HUD ==
 font = pygame.font.SysFont("consolas", 16)
 text_lines = []
+
+# Draw Button
+# Drawing Lines
+draw = False
+last_point = None
+line_storage_count = -1
+line_point_storage = []
+temp_point_storage = V(0,0)
+
+def toggleDraw():
+    global draw
+    draw = not draw
+
+    # update button apperance
+    draw_toggle_button.setText(f"Drawing: {"Active" if draw else "Unactive"}")
+    draw_toggle_button.inactiveColour = (45, 186, 82) if draw else (209, 72, 56)
+    draw_toggle_button.hoverColour = (35, 232, 87) if draw else (237, 55, 33)
+
+    if draw:
+        line_point_storage.append([to_screen(temp_point_storage), to_screen(temp_point_storage)])
+        global line_storage_count
+        line_storage_count += 1
+
+draw_toggle_button = Button(
+    screen, 1000, 20, 160, 60,
+    text=f"Drawing: {"Active" if draw else "Unactive"}",
+    fontSize=15,
+    inactiveColour=(45, 186, 82) if draw else (209, 72, 56),
+    pressedColour=(35, 232, 87) if draw else (237, 55, 33),
+    hoverColour=(35, 232, 87) if draw else (237, 55, 33),
+    onClick=lambda: toggleDraw()
+)
 
 # Arm Corner Points
 arm_corners = [
@@ -60,11 +94,6 @@ reach_box_corners = [
 startup = True # Used to activate startup sequence
 startup_corner_count = 0 # Used to go through all the corners of the reach box
 startup_point_done = True # Used to know if the current start up point is done and if the next one should go
-
-# Drawing Lines
-draw = True
-last_point = None
-line_point_storage = []
 
 # == FUNCTIONS ==
 # The function that takes in real world coordinates and returns the pygame pixle values
@@ -124,7 +153,8 @@ def inverse_kinematics(target_point):
 running = True
 while running:
     # == Step 1: The look step ==
-    for event in pygame.event.get():
+    events = pygame.event.get()
+    for event in events:
         if event.type == pygame.QUIT:
             running = False
         if event.type == pygame.MOUSEBUTTONDOWN:
@@ -134,13 +164,16 @@ while running:
     # Start Up Sequence
     if startup and startup_point_done:
         if startup_corner_count < 5:
-            if startup_corner_count == 4: # Move back to that starting point to complete the rectangle
+            if startup_corner_count == 1:
+                toggleDraw()
+            elif startup_corner_count == 4: # Move back to that starting point to complete the rectangle
                 reach_box_corners.append(V(0, (arm_l - forearm_l) + 5 if arm_l >= forearm_l else (forearm_l - arm_l) + 5))
             startup_point_done = False
             target = reach_box_corners[startup_corner_count]
             startup_corner_count += 1
         else:
             del reach_box_corners[-1] # Reset Reach Box by removing the last item from it
+            toggleDraw() # Stop Drawing
             # Go to middle point ans finish start up
             target = V((reach_box_corners[0] - reach_box_corners[1]).length() / 2, (reach_box_corners[0] + reach_box_corners[3]).length() / 2) # Dynamically goes to the middle of the reach box after the start up sequnce is done
             startup = False
@@ -153,7 +186,8 @@ while running:
         if step.length() > HAND_SPEED * DT:
             # Save Last point and it to storage list for drawing
             last_point = hand_target
-            line_point_storage.append(to_screen((last_point[0], last_point[1])))
+            if draw:
+                line_point_storage[line_storage_count].append(to_screen((last_point[0], last_point[1])))
             # Check to see if the next point is reachable and if it isn't, stop
             next_point = hand_target.copy() + (step.normalize() * HAND_SPEED * DT)
             if not is_reachable(next_point):
@@ -162,7 +196,10 @@ while running:
                 continue
 
             hand_target += step.normalize() * HAND_SPEED * DT # If the point was reachable then we need to go to the next step
-            line_point_storage.append(to_screen((hand_target[0], hand_target[1]))) # Add current poin to list | This technically makes it have duplicate points in the list
+            if draw:
+                line_point_storage[line_storage_count].append(to_screen((hand_target[0], hand_target[1]))) # Add current poin to list | This technically makes it have duplicate points in the list
+
+            temp_point_storage = hand_target
         else:
             hand_target = target.copy() # Save the target point as the last step when in range
             if startup:
@@ -187,8 +224,8 @@ while running:
     pygame.draw.circle(screen, right_target_color, to_screen(target), 15, 2)
 
     # == Drawing Lines ==
-    if draw:
-        pygame.draw.lines(screen, (255, 255, 255), False, line_point_storage, 1)
+    for line in line_point_storage:
+        pygame.draw.lines(screen, (255, 255, 255), False, line, 1)
 
     # Arm Sketch and pivot circle (Both first link pivot and second link pivot point)
     left_arm_tip = draw_link(left_pivot, left_arm_angle, "orange", arm_l, arm_corners) # First link and second pivot point
@@ -227,7 +264,7 @@ while running:
     text_lines.append(f"Right Arm Angle: {right_arm_angle_converted:.2f} ° | Right Forearm Angle: {right_forearm_angle_converted:.2f} °")
     text_lines.append(f"Target Point: X: {click_point.x} Y: {click_point.y}")
     text_lines.append(f"Start Up Sequnece {"Active" if startup else "Complete"}")
-    text_lines.append(f"Draw Points Stored: {len(line_point_storage)}")
+    #text_lines.append(f"Draw Points Stored: {len(line_point_storage)}")
 
     # Display HUD
     y = 10 # Text Line Locations
@@ -236,6 +273,9 @@ while running:
         screen.blit(surface, (10, y)) # Display Image
         y += 20 # Update Where the next line of text goes
     text_lines = [] # Reset The Text Line Storage Box so they don't stack on top of each other
+
+    # Display Buttons and Widgets
+    pygame_widgets.update(events)
 
     pygame.display.flip()
     clock.tick(60)
