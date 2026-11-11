@@ -2,6 +2,7 @@ import pygame
 import pygame_widgets
 from pygame_widgets.button import Button
 import math
+import json
 
 pygame.init()
 screen = pygame.display.set_mode((1200, 1000)) # Screen Size
@@ -23,7 +24,29 @@ forearm_l, forearm_h = 110, 11 # Forearm length and width
 font = pygame.font.SysFont("consolas", 16)
 text_lines = []
 
-# Draw Button
+# Record/Save Drawing
+record_drawing = False
+
+def record_drawing_func(): # Function for toggling on and off save
+    global record_drawing
+    record_drawing = not record_drawing
+
+    # update button apperance
+    record_toggle_button.setText(f"Recording: {"ON" if record_drawing else "OFF"}")
+    record_toggle_button.inactiveColour = (45, 186, 82) if record_drawing else (209, 72, 56)
+    record_toggle_button.hoverColour = (35, 232, 87) if record_drawing else (237, 55, 33)
+
+record_toggle_button = Button(
+    screen, 1000, 90, 180, 60,
+    text=f"Recording: {"ON" if record_drawing else "OFF"}",
+    font=font,
+    fontSize=15,
+    inactiveColour=(45, 186, 82) if record_drawing else (209, 72, 56),
+    pressedColour=(35, 232, 87) if record_drawing else (237, 55, 33),
+    hoverColour=(35, 232, 87) if record_drawing else (237, 55, 33),
+    onClick=lambda: record_drawing_func()
+)
+
 # Drawing Lines
 draw = False
 last_point = None
@@ -31,7 +54,7 @@ line_storage_count = -1
 line_point_storage = []
 temp_point_storage = V(0,0)
 
-def toggleDraw():
+def toggle_draw():
     global draw
     draw = not draw
 
@@ -46,13 +69,14 @@ def toggleDraw():
         line_storage_count += 1
 
 draw_toggle_button = Button(
-    screen, 1000, 20, 160, 60,
+    screen, 1000, 20, 180, 60,
     text=f"Drawing: {"Active" if draw else "Unactive"}",
+    font=font,
     fontSize=15,
     inactiveColour=(45, 186, 82) if draw else (209, 72, 56),
     pressedColour=(35, 232, 87) if draw else (237, 55, 33),
     hoverColour=(35, 232, 87) if draw else (237, 55, 33),
-    onClick=lambda: toggleDraw()
+    onClick=lambda: toggle_draw()
 )
 
 # Arm Corner Points
@@ -165,7 +189,7 @@ while running:
     if startup and startup_point_done:
         if startup_corner_count < 5:
             if startup_corner_count == 1:
-                toggleDraw()
+                toggle_draw()
             elif startup_corner_count == 4: # Move back to that starting point to complete the rectangle
                 reach_box_corners.append(V(0, (arm_l - forearm_l) + 5 if arm_l >= forearm_l else (forearm_l - arm_l) + 5))
             startup_point_done = False
@@ -173,7 +197,7 @@ while running:
             startup_corner_count += 1
         else:
             del reach_box_corners[-1] # Reset Reach Box by removing the last item from it
-            toggleDraw() # Stop Drawing
+            toggle_draw() # Stop Drawing
             # Go to middle point ans finish start up
             target = V((reach_box_corners[0] - reach_box_corners[1]).length() / 2, (reach_box_corners[0] + reach_box_corners[3]).length() / 2) # Dynamically goes to the middle of the reach box after the start up sequnce is done
             startup = False
